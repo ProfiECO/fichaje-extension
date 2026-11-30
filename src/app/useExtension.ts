@@ -1,7 +1,7 @@
 import type { SubmitEvent } from 'react'
 import { errorMessage } from '@/shared/lib/errors.ts'
 import type { AccountConfig, Dashboard } from '@/shared/types.ts'
-export type Section = 'today' | 'week' | 'history' | 'settings'
+export type Section = 'today' | 'week' | 'history' | 'settings' | 'leave'
 
 import { useEffect, useRef, useState } from 'react'
 import { defaults } from '@/features/preferences/model.ts'
