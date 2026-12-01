@@ -42,11 +42,11 @@ export default function TodayPanel({
           })}
         </h1>
         <span
-          className={`flex items-center gap-1.5 rounded px-2 py-1 text-[10px] font-medium ${inside ? 'bg-soft text-accent' : 'bg-inset text-muted'}`}
+          className={`flex items-center gap-1.5 rounded px-2 py-1 text-[10px] font-medium ${inside ? 'bg-emerald-400/10 text-emerald-300' : 'bg-inset text-muted'}`}
         >
           <i
             aria-hidden='true'
-            className={`size-1.5 rounded-full ${inside ? 'bg-accent' : 'bg-muted'}`}
+            className={`size-1.5 rounded-full ${inside ? 'bg-emerald-300' : 'bg-muted'}`}
           />
           {inside ? 'En jornada' : 'Fuera de jornada'}
         </span>
@@ -70,7 +70,7 @@ export default function TodayPanel({
       </div>
       <button
         type='button'
-        className={`btn-primary ${inside ? 'bg-ink text-surface' : ''}`}
+        className={`btn-primary ${inside ? 'bg-red-400 text-black' : 'bg-emerald-400 text-black'}`}
         disabled={busy || needsSync}
         onClick={checkin}
       >

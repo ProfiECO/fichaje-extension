@@ -158,3 +158,26 @@
     outline-offset: 2px;
   }
 }
+@layer components {
+  .daily-progress {
+    display: block;
+    appearance: none;
+    border: 0 solid;
+    inline-size: 100%;
+    block-size: 6px;
+    overflow: clip;
+    border-radius: 999px;
+    background: var(--line);
+  }
+  .daily-progress::-webkit-progress-bar {
+    background: transparent;
+  }
+  .daily-progress::-webkit-progress-value {
+    border-radius: 999px;
+    background: var(--accent);
+  }
+  .daily-progress::-moz-progress-bar {
+    border-radius: 999px;
+    background: var(--accent);
+  }
+}

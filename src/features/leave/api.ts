@@ -99,3 +99,43 @@ export const createLeave = (input: LeaveInput, approver?: string) =>
       })
     ).data
   })
+
+export const canCancelLeave = (leave: Leave) =>
+  (leave.docstatus === 0 || leave.docstatus === 1) &&
+  (leave.status === 'Open' || leave.status === 'Approved')
+
+export const cancelLeave = (leave: Leave, employee: string) =>
+  authed(async (domain) => {
+    const path = `${resource}/${encodeURIComponent(leave.name)}`
+    const { data: current } = await request<{
+      data: Leave & { employee: string }
+    }>(domain, path)
+    if (
+      current.employee !== employee ||
+      !canCancelLeave(current) ||
+      current.docstatus !== leave.docstatus ||
+      current.status !== leave.status
+    ) {
+      throw new Error(
+        'La solicitud ha cambiado. Actualiza los datos antes de cancelarla.'
+      )
+    }
+    const headers = {
+      'Content-Type': 'application/json',
+      'X-Frappe-CSRF-Token': await csrfToken(domain)
+    }
+    if (current.docstatus === 0) {
+      await request(domain, path, { method: 'DELETE', headers })
+      return null
+    }
+    const { message } = await request<{ message: Leave }>(
+      domain,
+      '/api/method/frappe.client.cancel',
+      {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ doctype: 'Leave Application', name: leave.name })
+      }
+    )
+    return message
+  })

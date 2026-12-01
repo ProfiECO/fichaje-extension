@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import {
+  canCancelLeave,
+  cancelLeave,
   countDays,
   createLeave,
   type Details,
@@ -18,16 +20,66 @@ const labels: Record<string, string> = {
   Rejected: 'Rechazada',
   Cancelled: 'Cancelada'
 }
+const pendingColor = 'bg-orange-400/15 text-orange-300'
+const approvedColor = 'bg-pink-400/15 text-pink-300'
+
 export default function LeavePanel({ employee }: { employee: string }) {
   const today = dateKey(new Date())
   const [details, setDetails] = useState<Details>()
   const [leaves, setLeaves] = useState<Leave[]>([])
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const [cancelError, setCancelError] = useState<{
+    name: string
+    message: string
+  } | null>(null)
+  const cancelErrorRef = useRef<HTMLParagraphElement>(null)
+  useEffect(() => {
+    if (cancelError) cancelErrorRef.current?.focus()
+  }, [cancelError])
   const [loading, setLoading] = useState(true)
   const [revision, setRevision] = useState(0)
   const [busy, setBusy] = useState(false)
   const lock = useRef(false)
+  const dialog = useRef<HTMLDialogElement>(null)
+  const listHeading = useRef<HTMLHeadingElement>(null)
+  const [cancelling, setCancelling] = useState<Leave | null>(null)
+  useEffect(() => {
+    if (cancelling) dialog.current?.showModal()
+  }, [cancelling])
+  async function confirmCancellation() {
+    if (!cancelling || lock.current) return
+    lock.current = true
+    setBusy(true)
+    setError('')
+    setNotice('')
+    setCancelError(null)
+    try {
+      const result = await cancelLeave(cancelling, employee)
+      setLeaves((old) =>
+        result
+          ? old.map((row) => (row.name === result.name ? result : row))
+          : old.filter((row) => row.name !== cancelling.name)
+      )
+      setNotice(
+        result
+          ? 'Solicitud cancelada.'
+          : 'Solicitud pendiente retirada de Frappe.'
+      )
+      setRevision((value) => value + 1)
+    } catch (err) {
+      setCancelError({
+        name: cancelling.name,
+        message: `No se pudo cancelar la solicitud. ${errorMessage(err)} Si hubo un fallo de conexión, actualiza antes de reintentar. Si faltan permisos, contacta con RR. HH.`
+      })
+    } finally {
+      lock.current = false
+      setBusy(false)
+      dialog.current?.close()
+      setCancelling(null)
+      listHeading.current?.focus()
+    }
+  }
   const [open, setOpen] = useState(false)
   const [month, setMonth] = useState(
     () => new Date(new Date().getFullYear(), new Date().getMonth(), 1)
@@ -162,7 +214,7 @@ export default function LeavePanel({ employee }: { employee: string }) {
         <button
           type='button'
           className='btn-primary'
-          disabled={!input.leave_type || loading}
+          disabled={!input.leave_type || loading || busy}
           onClick={() => setOpen(true)}
         >
           + Solicitar vacaciones
@@ -339,24 +391,42 @@ export default function LeavePanel({ employee }: { employee: string }) {
                 l.from_date <= key &&
                 l.to_date >= key
             )
+            const pending = matches.some((leave) => leave.status === 'Open')
+            const approved = matches.some(
+              (leave) => leave.status === 'Approved'
+            )
             return (
               <span
                 key={key}
                 title={matches
                   .map((l) => `${l.leave_type}: ${labels[l.status]}`)
                   .join(', ')}
-                className={`rounded-md py-2 ${day > 0 && matches.length ? 'bg-soft font-bold' : ''} ${key === today ? 'outline outline-accent' : ''}`}
+                className={`rounded-md py-2 ${day > 0 && matches.length ? `font-bold ${pending ? pendingColor : approvedColor} ${pending && approved ? 'border-b-2 border-pink-300' : ''}` : ''} ${key === today ? 'outline outline-accent' : ''}`}
               >
                 {day > 0 ? day : ''}
+                {day > 0 && matches.length > 0 && (
+                  <span className='sr-only'>
+                    :{' '}
+                    {matches
+                      .map(
+                        (leave) =>
+                          `${leave.leave_type}, ${labels[leave.status]}`
+                      )
+                      .join('; ')}
+                  </span>
+                )}
               </span>
             )
           })}
         </div>
-        <p className='mt-3 text-[10px] text-muted'>
-          Sombreado: ausencias aprobadas o pendientes.
-        </p>
+        <div className='mt-3 flex gap-2 text-[10px]'>
+          <span className={`rounded px-2 py-1 ${pendingColor}`}>Pendiente</span>
+          <span className={`rounded px-2 py-1 ${approvedColor}`}>Aprobada</span>
+        </div>
       </div>
-      <h2 className='font-semibold'>Mis solicitudes</h2>
+      <h2 ref={listHeading} tabIndex={-1} className='font-semibold'>
+        Mis solicitudes
+      </h2>
       {!loading && !leaves.length && (
         <p className='text-xs text-muted'>Todavía no tienes solicitudes.</p>
       )}
@@ -367,7 +437,9 @@ export default function LeavePanel({ employee }: { employee: string }) {
         >
           <div className='flex justify-between gap-2'>
             <strong>{leave.leave_type}</strong>
-            <span className='text-xs text-muted'>
+            <span
+              className={`rounded px-2 py-1 text-xs ${leave.docstatus === 2 ? 'text-muted' : leave.status === 'Open' ? pendingColor : leave.status === 'Approved' ? approvedColor : 'text-muted'}`}
+            >
               {leave.docstatus === 2
                 ? 'Cancelada'
                 : labels[leave.status] || leave.status}
@@ -376,8 +448,74 @@ export default function LeavePanel({ employee }: { employee: string }) {
           <p className='mt-1 text-xs text-muted'>
             {leave.from_date} → {leave.to_date} · {leave.total_leave_days} días
           </p>
+          {canCancelLeave(leave) && (
+            <button
+              type='button'
+              className='btn-secondary mt-3 text-danger'
+              aria-label={`Cancelar solicitud del ${leave.from_date} al ${leave.to_date}`}
+              disabled={busy || loading}
+              onClick={() => setCancelling(leave)}
+            >
+              Cancelar solicitud
+              <span className='sr-only'>
+                {' '}
+                del {leave.from_date} al {leave.to_date}
+              </span>
+            </button>
+          )}
+          {cancelError?.name === leave.name && (
+            <p
+              ref={cancelErrorRef}
+              tabIndex={-1}
+              role='alert'
+              className='notice mt-3 mb-0 border-danger/15 bg-danger/8 text-danger'
+            >
+              {cancelError.message}
+            </p>
+          )}
         </article>
       ))}
+      <dialog
+        ref={dialog}
+        aria-labelledby='cancel-leave-title'
+        aria-describedby='cancel-leave-description'
+        className='m-auto w-[calc(100%-2rem)] max-w-sm rounded-xl border border-line bg-surface p-4 text-ink backdrop:bg-black/70'
+        onCancel={(event) => {
+          if (lock.current) event.preventDefault()
+        }}
+        onClose={() => setCancelling(null)}
+      >
+        <h2 id='cancel-leave-title' className='font-semibold'>
+          Cancelar solicitud
+        </h2>
+        <p className='my-3 text-xs'>
+          {cancelling?.leave_type} · {cancelling?.from_date} →{' '}
+          {cancelling?.to_date}
+        </p>
+        <p id='cancel-leave-description' className='mb-4 text-xs text-muted'>
+          {cancelling?.docstatus === 0
+            ? 'Esta solicitud pendiente se eliminará de Frappe. Para recuperarla tendrás que crear una nueva.'
+            : 'La solicitud quedará cancelada en Frappe. Esta acción está sujeta a tus permisos y a las reglas de tu empresa.'}
+        </p>
+        <div className='flex gap-2'>
+          <button
+            type='button'
+            className='btn-secondary'
+            disabled={busy}
+            onClick={() => dialog.current?.close()}
+          >
+            Volver
+          </button>
+          <button
+            type='button'
+            className='btn-primary bg-red-400 text-black'
+            disabled={busy}
+            onClick={confirmCancellation}
+          >
+            {busy ? 'Cancelando…' : 'Confirmar cancelación'}
+          </button>
+        </div>
+      </dialog>
     </section>
   )
 }

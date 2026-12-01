@@ -171,36 +171,45 @@ export default function WeekPanel({
                 sameDay(parse(log.time), day.date)
               )
               return (
-                <details key={dateKey(day.date)} className='group'>
-                  <summary className='flex min-h-10 list-none items-center justify-between gap-3 text-xs [&::-webkit-details-marker]:hidden'>
-                    <span
-                      className={`flex items-center gap-2 capitalize ${sameDay(day.date, now) ? 'font-semibold text-accent' : ''}`}
-                    >
-                      <span className='text-muted transition-transform group-open:rotate-90'>
-                        <Icon name='right' size={12} />
+                <div key={dateKey(day.date)} className='pb-3'>
+                  <details className='group'>
+                    <summary className='flex min-h-10 list-none items-center justify-between gap-3 text-xs [&::-webkit-details-marker]:hidden'>
+                      <span
+                        className={`flex items-center gap-2 capitalize ${sameDay(day.date, now) ? 'font-semibold text-accent' : ''}`}
+                      >
+                        <span className='text-muted transition-transform group-open:rotate-90'>
+                          <Icon name='right' size={12} />
+                        </span>
+                        {day.date.toLocaleDateString('es', {
+                          weekday: 'short',
+                          day: 'numeric'
+                        })}
+                        {sameDay(day.date, now) && (
+                          <span className='text-[9px] font-normal'>hoy</span>
+                        )}
                       </span>
-                      {day.date.toLocaleDateString('es', {
-                        weekday: 'short',
-                        day: 'numeric'
-                      })}
-                      {sameDay(day.date, now) && (
-                        <span className='text-[9px] font-normal'>hoy</span>
+                      <span className='tabular-nums'>{duration(day.ms)}</span>
+                    </summary>
+                    <div className='ps-5 pb-2'>
+                      {logs.length ? (
+                        <Records logs={logs} />
+                      ) : (
+                        <p className='py-2 text-[11px] text-muted'>
+                          {day.ms
+                            ? 'Incluye un turno iniciado antes de este día.'
+                            : 'Sin fichajes.'}
+                        </p>
                       )}
-                    </span>
-                    <span className='tabular-nums'>{duration(day.ms)}</span>
-                  </summary>
-                  <div className='ps-5 pb-2'>
-                    {logs.length ? (
-                      <Records logs={logs} />
-                    ) : (
-                      <p className='py-2 text-[11px] text-muted'>
-                        {day.ms
-                          ? 'Incluye un turno iniciado antes de este día.'
-                          : 'Sin fichajes.'}
-                      </p>
-                    )}
-                  </div>
-                </details>
+                    </div>
+                  </details>
+                  <progress
+                    className='daily-progress'
+                    value={Math.min(day.ms, preferences.dailyHours * HOUR)}
+                    max={preferences.dailyHours * HOUR}
+                    aria-label={`Objetivo diario del ${shortDate(day.date)}`}
+                    aria-valuetext={`${duration(day.ms)} de ${preferences.dailyHours} horas`}
+                  />
+                </div>
               )
             })}
           </div>
