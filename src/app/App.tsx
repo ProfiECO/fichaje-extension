@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { type Section, useExtension } from '@/app/useExtension.ts'
 import ConnectionForm from '@/features/connection/ConnectionForm.tsx'
+import LeavePanel from '@/features/leave/LeavePanel.tsx'
 import PreferencesPanel from '@/features/preferences/PreferencesPanel.tsx'
 import TodayPanel from '@/features/tracking/TodayPanel.tsx'
 import WeekPanel from '@/features/tracking/WeekPanel.tsx'
@@ -10,7 +11,8 @@ import Icon from '@/shared/ui/Icon.tsx'
 const sections: [Section, string][] = [
   ['today', 'Hoy'],
   ['week', 'Semana'],
-  ['history', 'Historial']
+  ['history', 'Historial'],
+  ['leave', 'Vacaciones']
 ]
 export default function App() {
   const app = useExtension()
@@ -142,6 +144,9 @@ export default function App() {
                 navigate={(date) => app.perform(() => app.sync(date))}
                 showHistory={tab === 'history'}
               />
+            )}
+            {tab === 'leave' && data && (
+              <LeavePanel employee={data.employee.name} />
             )}
             {tab === 'settings' && (
               <PreferencesPanel
